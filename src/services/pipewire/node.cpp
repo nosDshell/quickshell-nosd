@@ -406,7 +406,7 @@ void PwNodeBoundAudio::setMuted(bool muted) {
 
 	if (muted == this->mMuted) return;
 
-	if (this->node->shouldUseDevice()) {
+	if (this->node->shouldUseDevice() && this->node->device) {
 		qCInfo(logNode) << "Changing muted state of" << this->node << "to" << muted << "via device";
 		if (!this->node->device->setMuted(this->node->routeDevice, muted)) {
 			return;
@@ -483,7 +483,7 @@ void PwNodeBoundAudio::setVolumes(const QVector<float>& volumes) {
 		return;
 	}
 
-	if (this->node->shouldUseDevice()) {
+	if (this->node->shouldUseDevice() && this->node->device) {
 		if (this->node->device->waitingForDevice()) {
 			qCInfo(logNode) << "Waiting to change volumes of" << this->node << "to" << realVolumes
 			                << "via device";
@@ -566,7 +566,7 @@ void PwNodeBoundAudio::onDeviceVolumesChanged(
     qint32 routeDevice,
     const PwVolumeProps& volumeProps
 ) {
-	if (this->node->shouldUseDevice() && this->node->routeDevice == routeDevice) {
+	if (this->node->shouldUseDevice() && this->node->device && this->node->routeDevice == routeDevice) {
 		qCDebug(logNode) << "Got updated device volume props for" << this->node << "via"
 		                 << this->node->device;
 
