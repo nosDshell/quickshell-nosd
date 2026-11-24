@@ -7,6 +7,7 @@
 #include <qflags.h>
 #include <qmap.h>
 #include <qobject.h>
+#include <qpointer.h>
 #include <qqmlintegration.h>
 #include <qtclasshelpermacros.h>
 #include <qtmetamacros.h>
@@ -246,7 +247,7 @@ public:
 
 	PwNodeBoundData* boundData = nullptr;
 
-	PwDevice* device = nullptr;
+	QPointer<PwDevice> device;
 	qint32 routeDevice = -1;
 	bool proAudio = false;
 

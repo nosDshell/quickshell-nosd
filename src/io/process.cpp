@@ -4,6 +4,7 @@
 
 #ifdef Q_OS_LINUX
 #include <sys/prctl.h>
+#include <unistd.h>
 #endif
 
 #include <qdir.h>
@@ -230,7 +231,13 @@ void Process::startProcessIfReady() {
 	// around. BEGIN/END rather than a trailing tag: clang-format wraps the
 	// call and the tag would end up on another line than the symbols.
 	// NOLINTBEGIN(misc-include-cleaner)
-	this->process->setChildProcessModifier([] { prctl(PR_SET_PDEATHSIG, SIGKILL); });
+	const auto parentPid = getpid();
+	this->process->setChildProcessModifier([parentPid] {
+		prctl(PR_SET_PDEATHSIG, SIGKILL);
+		// If the parent died before the modifier ran, PR_SET_PDEATHSIG was
+		// installed too late to deliver a signal. Do not exec in that window.
+		if (getppid() != parentPid) _exit(127);
+	});
 	// NOLINTEND(misc-include-cleaner)
 #endif
 	this->process->start(cmd, args);

@@ -302,6 +302,9 @@ PwNodeBoundAudio::PwNodeBoundAudio(PwNode* node): QObject(node), node(node) {
 }
 
 void PwNodeBoundAudio::onDeviceChanged() {
+	if (!this->node->device)
+		return;
+
 	PwVolumeProps volumeProps;
 	if (this->node->device->tryLoadVolumeProps(this->node->routeDevice, volumeProps)) {
 		qCDebug(logNode) << "Initializing volume props for" << this->node
@@ -542,6 +545,9 @@ void PwNodeBoundAudio::setVolumes(const QVector<float>& volumes) {
 }
 
 void PwNodeBoundAudio::onDeviceReady() {
+	if (!this->node->device)
+		return;
+
 	if (!this->waitingVolumes.isEmpty()) {
 		if (this->waitingVolumes != this->mDeviceVolumes) {
 			qCInfo(logNode) << "Changing volumes of" << this->node << "to" << this->waitingVolumes
