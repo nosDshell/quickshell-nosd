@@ -45,8 +45,10 @@ log "fetch 上游 $UPSTREAM_REMOTE/$UPSTREAM_REF"
 git fetch "$UPSTREAM_REMOTE" "$UPSTREAM_REF"
 UPSTREAM_HEAD="$(git rev-parse "$UPSTREAM_REMOTE/$UPSTREAM_REF")"
 
-# 上游长期不推进时，仍然执行正常同步，但留下非零的维护信号，避免
-# “没有提交可同步”被误认为自动同步一直健康。演练和维护时可显式跳过。
+# 上游长期不推进且没有待同步提交时，留下非零的维护信号，避免“没有
+# 提交可同步”被误认为自动同步一直健康。仍有更新时继续同步；演练和
+# 维护时可显式跳过。
+STALE=0
 if [ "$SKIP_STALE_CHECK" != "1" ]; then
   if ! [[ "$STALE_AFTER_SECONDS" =~ ^[1-9][0-9]*$ ]]; then
     fail "STALE_AFTER_SECONDS 必须是正整数秒"
@@ -56,8 +58,7 @@ if [ "$SKIP_STALE_CHECK" != "1" ]; then
   upstream_age=$((now_timestamp - upstream_timestamp))
   if [ "$upstream_age" -gt "$STALE_AFTER_SECONDS" ]; then
     echo "[sync] 警告：上游 HEAD 已 $((upstream_age / 86400)) 天未推进（阈值 $((STALE_AFTER_SECONDS / 86400)) 天）" >&2
-    echo "[sync] 请检查 quickshell-mirror/quickshell 的 master 镜像；确认正常后可设置 SKIP_STALE_CHECK=1" >&2
-    exit 1
+    STALE=1
   fi
 fi
 
@@ -84,8 +85,15 @@ fi
 
 mapfile -t COMMITS < <(git rev-list --reverse "$BASE..$UPSTREAM_HEAD")
 if [ "${#COMMITS[@]}" -eq 0 ]; then
+  if [ "$STALE" -eq 1 ]; then
+    echo "[sync] 请检查 quickshell-mirror/quickshell 的 master 镜像；确认正常后可跳过停滞守卫" >&2
+    exit 1
+  fi
   log "上游无新提交（基线已最新）"
   exit 0
+fi
+if [ "$STALE" -eq 1 ]; then
+  log "上游虽长期未推进，但仍有 ${#COMMITS[@]} 个待同步提交，继续同步"
 fi
 log "待同步 ${#COMMITS[@]} 个提交"
 

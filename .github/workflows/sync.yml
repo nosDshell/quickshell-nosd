@@ -8,6 +8,12 @@ on:
   schedule:
     - cron: "0 5 * * *"
   workflow_dispatch:
+    inputs:
+      acknowledge_stale:
+        description: "确认上游镜像停更正常，本次跳过停滞守卫"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -38,6 +44,8 @@ jobs:
 
       - name: Run sync script
         id: sync
+        env:
+          SKIP_STALE_CHECK: ${{ inputs.acknowledge_stale && '1' || '0' }}
         run: |
           head_before=$(git rev-parse HEAD)
           echo "head_before=$head_before" >> "$GITHUB_OUTPUT"
@@ -172,7 +180,7 @@ jobs:
             printf '%s\n' ""
             printf '%s\n' "若脚本在某条提交上报冲突并回滚：对该上游提交手动 \`git cherry-pick\`，解决冲突后提交，把 \`.github/upstream-sync-base\` 更新为本次 \`upstream/${upstream_branch}\` 的完整 SHA，再推送 \`master\`。"
             printf '%s\n' ""
-            printf '%s\n' "若日志报告上游 HEAD 长期未推进：先检查 \`${upstream_repo}\` 的 \`${upstream_branch}\` 镜像是否停更。确认上游状态正常后，给脚本设置 \`SKIP_STALE_CHECK=1\` 再手动运行；日常任务保留停滞守卫。"
+            printf '%s\n' "若日志报告上游 HEAD 长期未推进：先检查 \`${upstream_repo}\` 的 \`${upstream_branch}\` 镜像是否停更。确认上游状态正常后，手动运行本工作流并勾选 \`acknowledge_stale\`；日常任务保留停滞守卫。"
             printf '%s\n' ""
             printf '%s\n' "## 若推送因 workflow 文件被拒绝"
             printf '%s\n' "默认 \`GITHUB_TOKEN\` 不能推送对 \`.github/workflows/\` 的修改（没有 \`workflows\` 权限时 GitHub 会拒绝）。请在仓库 Secrets 中添加 \`UPSTREAM_SYNC_TOKEN\`（PAT，需要 repo 与 workflow 权限）。本工作流会优先使用它来推送和创建 issue。"

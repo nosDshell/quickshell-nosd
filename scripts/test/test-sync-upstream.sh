@@ -18,6 +18,8 @@ git -C "$test_root/source" config commit.gpgsign false
 
 printf 'base\n' >"$test_root/source/README"
 git -C "$test_root/source" add README
+stale_timestamp=$(( $(date +%s) - 120 ))
+GIT_AUTHOR_DATE="@${stale_timestamp} +0000" GIT_COMMITTER_DATE="@${stale_timestamp} +0000" \
 git -C "$test_root/source" commit -q -m 'upstream base'
 base="$(git -C "$test_root/source" rev-parse HEAD)"
 git -C "$test_root/source" branch -M master
@@ -44,21 +46,17 @@ git -C "$test_root/source" add README
 GIT_AUTHOR_DATE='2026-11-29T00:00:00Z' GIT_COMMITTER_DATE='2026-11-29T00:00:00Z' \
   git -C "$test_root/source" commit -q -m 'upstream update'
 git -C "$test_root/source" push -q origin master
+upstream_head="$(git -C "$test_root/source" rev-parse HEAD)"
 
 run_sync() {
-  local skip_stale_check=1
-  if [ "${1:-}" = "with-stale-check" ]; then
-    skip_stale_check=0
-    shift
-  fi
   set +e
-  output="$(cd "$test_root/fork" && env SKIP_STALE_CHECK="$skip_stale_check" "$@" "$script" 2>&1)"
+  output="$(cd "$test_root/fork" && env "$@" "$script" 2>&1)"
   status=$?
   set -e
 }
 
 expect_failure() {
-  printf '%s\n' "$output"
+  printf '%s\n' "$output" >&2
   [ "$status" -ne 0 ]
   printf '%s\n' "$output" | grep -Fq '上游 HEAD 已'
   [ "$(git -C "$test_root/fork" rev-parse HEAD)" = "$start_head" ]
@@ -68,13 +66,17 @@ expect_failure() {
 }
 
 start_head="$(git -C "$test_root/fork" rev-parse HEAD)"
-run_sync with-stale-check STALE_AFTER_SECONDS=1
+git -C "$test_root/source" reset -q --hard "$base"
+git -C "$test_root/source" push -q --force origin master
+run_sync SKIP_STALE_CHECK=0 STALE_AFTER_SECONDS=60
 expect_failure
 
+git -C "$test_root/source" reset -q --hard "$upstream_head"
+git -C "$test_root/source" push -q --force origin master
 start_head="$(git -C "$test_root/fork" rev-parse HEAD)"
-run_sync
-upstream_head="$(git -C "$test_root/fork" rev-parse upstream/master)"
+run_sync SKIP_STALE_CHECK=0 STALE_AFTER_SECONDS=1
 [ "$status" -eq 0 ]
+printf '%s\n' "$output" | grep -Fq '个待同步提交，继续同步'
 [ "$(cat "$test_root/fork/.github/upstream-sync-base")" = "$upstream_head" ]
 git -C "$test_root/fork" merge-base --is-ancestor "$start_head" HEAD
 git -C "$test_root/fork" diff --quiet
