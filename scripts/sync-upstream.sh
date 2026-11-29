@@ -9,6 +9,8 @@
 # 用法：
 #   scripts/sync-upstream.sh            # 正常同步（提交到本地 master，不推送）
 #   DRY_RUN=1 scripts/sync-upstream.sh  # 演练：只输出计划，不改任何状态
+#   STALE_AFTER_SECONDS=...             # 允许上游 HEAD 停滞的秒数；CI 默认 14 天
+#   SKIP_STALE_CHECK=1                  # 仅用于演练/维护，不改变正常同步行为
 set -Eeuo pipefail
 
 REPO_ROOT="$(git rev-parse --show-toplevel)"
@@ -22,6 +24,8 @@ BASE_FILE=".github/upstream-sync-base"
 BOT_NAME="github-actions[bot]"
 BOT_EMAIL="41898282+github-actions[bot]@users.noreply.github.com"
 DRY_RUN="${DRY_RUN:-0}"
+STALE_AFTER_SECONDS="${STALE_AFTER_SECONDS:-1209600}"
+SKIP_STALE_CHECK="${SKIP_STALE_CHECK:-0}"
 
 log() { echo "[sync] $*"; }
 fail() { echo "[sync] 错误：$*" >&2; exit 1; }
@@ -40,6 +44,22 @@ fi
 log "fetch 上游 $UPSTREAM_REMOTE/$UPSTREAM_REF"
 git fetch "$UPSTREAM_REMOTE" "$UPSTREAM_REF"
 UPSTREAM_HEAD="$(git rev-parse "$UPSTREAM_REMOTE/$UPSTREAM_REF")"
+
+# 上游长期不推进时，仍然执行正常同步，但留下非零的维护信号，避免
+# “没有提交可同步”被误认为自动同步一直健康。演练和维护时可显式跳过。
+if [ "$SKIP_STALE_CHECK" != "1" ]; then
+  if ! [[ "$STALE_AFTER_SECONDS" =~ ^[1-9][0-9]*$ ]]; then
+    fail "STALE_AFTER_SECONDS 必须是正整数秒"
+  fi
+  upstream_timestamp="$(git show -s --format=%ct "$UPSTREAM_HEAD")"
+  now_timestamp="$(date +%s)"
+  upstream_age=$((now_timestamp - upstream_timestamp))
+  if [ "$upstream_age" -gt "$STALE_AFTER_SECONDS" ]; then
+    echo "[sync] 警告：上游 HEAD 已 $((upstream_age / 86400)) 天未推进（阈值 $((STALE_AFTER_SECONDS / 86400)) 天）" >&2
+    echo "[sync] 请检查 quickshell-mirror/quickshell 的 master 镜像；确认正常后可设置 SKIP_STALE_CHECK=1" >&2
+    exit 1
+  fi
+fi
 
 # 异常回滚：只丢弃本次脚本产生的 cherry-pick 状态（启动时已确认工作区干净）
 cleanup() {
