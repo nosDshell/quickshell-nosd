@@ -55,6 +55,7 @@ jobs:
             libpipewire \
             cli11 \
             polkit \
+            gcr \
             jemalloc \
             libunwind \
             git # for cpptrace clone

@@ -56,6 +56,10 @@ We currently require private headers for the following libraries:
 - `qt6declarative`
 - `qt6wayland` (for Qt versions prior to 6.10)
 
+The fork's `Quickshell.Services.Keyring` prompter additionally requires
+`gcr-4` (Arch: `gcr`, Nix: `gcr_4`). It is enabled by default; packagers
+that do not need it can set `-DSERVICE_KEYRING_PROMPTER=OFF`.
+
 We recommend an implicit dependency on `qt6svg`. If it is not installed, svg images and
 svg icons will not work, including system ones.
 

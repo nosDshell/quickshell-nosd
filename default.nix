@@ -26,6 +26,7 @@
   pipewire,
   pam,
   polkit,
+  gcr_4,
   glib,
 
   gitRev ? (let
@@ -50,6 +51,7 @@
   withHyprland ? true,
   withI3 ? true,
   withPolkit ? true,
+  withKeyringPrompter ? true,
   withNetworkManager ? true,
 }: let
   withCrashHandler = withCrashReporter && cpptrace != null && lib.strings.compareVersions cpptrace.version "0.7.2" >= 0;
@@ -93,7 +95,8 @@
     ++ lib.optional withX11 libxcb
     ++ lib.optional withPam pam
     ++ lib.optional withPipewire pipewire
-    ++ lib.optionals withPolkit [ polkit glib ];
+    ++ lib.optionals withPolkit [ polkit glib ]
+    ++ lib.optional withKeyringPrompter gcr_4;
 
     cmakeBuildType = if debug then "Debug" else "RelWithDebInfo";
 
@@ -110,6 +113,7 @@
       (lib.cmakeBool "SERVICE_PAM" withPam)
       (lib.cmakeBool "SERVICE_NETWORKMANAGER" withNetworkManager)
       (lib.cmakeBool "SERVICE_POLKIT" withPolkit)
+      (lib.cmakeBool "SERVICE_KEYRING_PROMPTER" withKeyringPrompter)
       (lib.cmakeBool "HYPRLAND" withHyprland)
       (lib.cmakeBool "I3" withI3)
     ];
